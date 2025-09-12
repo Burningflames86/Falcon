@@ -1,0 +1,118 @@
+import { Subscription } from "rxjs";
+
+import { OrderBook } from "../types/orderbook.types";
+import { indexergrpcDerivativesStream } from "../config/indexerStream.config";
+import {
+  topMarketIds,
+  topOrderBooks,
+  COMPLETE_ORDERBOOKS_RECONNECTION,
+  UPDATED_ORDERBOOKS_RECONNECTION,
+} from "../config/orderbook.config";
+import {
+  getCompleteOrderBook,
+  getUpdatedOrderBook,
+} from "../controllers/orderbook.controllers";
+
+const streamCompleteOrderBookFn =
+  indexergrpcDerivativesStream.streamDerivativeOrderbookV2.bind(
+    indexergrpcDerivativesStream
+  );
+const streamOrderBookUpdatesFn =
+  indexergrpcDerivativesStream.streamDerivativeOrderbookUpdate.bind(
+    indexergrpcDerivativesStream
+  );
+
+const initializeOrderBooks = () => {
+  streamCompleteOrderBookFn({
+    marketIds: topMarketIds,
+    callback: (receivedOrderBook) =>
+      getCompleteOrderBook(receivedOrderBook, topOrderBooks),
+  });
+  streamOrderBookUpdatesFn({
+    marketIds: topMarketIds,
+    callback: (receivedOrderBook) =>
+      getUpdatedOrderBook(receivedOrderBook, topOrderBooks),
+  });
+};
+
+let streamCompleteOrderBook: Subscription;
+let streamUpdatedOrderBook: Subscription;
+
+const restartRemainingOrderBooksStream = (remainingOrderBooks: OrderBook) => {
+  if (streamCompleteOrderBook) streamCompleteOrderBook.unsubscribe();
+  if (streamUpdatedOrderBook) streamUpdatedOrderBook.unsubscribe();
+
+  const remainingOrderBookIds = Object.keys(remainingOrderBooks);
+  if (!remainingOrderBookIds.length) return;
+
+  restartCompleteOrderBooksStream(remainingOrderBooks, remainingOrderBookIds);
+  restartUpdatedOrderBooksStream(remainingOrderBooks, remainingOrderBookIds);
+};
+
+const restartCompleteOrderBooksStream = (
+  remainingOrderBooks: OrderBook,
+  marketIds: string[]
+) => {
+  streamCompleteOrderBook = streamCompleteOrderBookFn({
+    marketIds: marketIds,
+    callback: (recievedOrderBook) => {
+      COMPLETE_ORDERBOOKS_RECONNECTION.reconnectionAttempts = 0;
+      getCompleteOrderBook(recievedOrderBook, remainingOrderBooks);
+    },
+    onStatusCallback: () =>
+      reconnectCompleteOrderBooksStream(remainingOrderBooks, marketIds),
+  });
+};
+
+const restartUpdatedOrderBooksStream = (
+  remainingOrderBooks: OrderBook,
+  marketIds: string[]
+) => {
+  streamUpdatedOrderBook = streamOrderBookUpdatesFn({
+    marketIds: marketIds,
+    callback: (recievedOrderBook) => {
+      UPDATED_ORDERBOOKS_RECONNECTION.reconnectionAttempts = 0;
+      getUpdatedOrderBook(recievedOrderBook, remainingOrderBooks);
+    },
+    onStatusCallback: () =>
+      reconnectUpdateOrderBooksStream(remainingOrderBooks, marketIds),
+  });
+};
+
+const reconnectCompleteOrderBooksStream = (
+  remainingOrderBooks: OrderBook,
+  marketIds: string[]
+) => {
+  COMPLETE_ORDERBOOKS_RECONNECTION.reconnectionAttempts++;
+  const {
+    reconnectionAttempts,
+    maxReconnectionAttempts,
+    reconnectionWatitingTime,
+  } = COMPLETE_ORDERBOOKS_RECONNECTION;
+  if (reconnectionAttempts > maxReconnectionAttempts) return;
+
+  setTimeout(() => {
+    streamCompleteOrderBook.unsubscribe();
+    restartCompleteOrderBooksStream(remainingOrderBooks, marketIds);
+  }, reconnectionAttempts * reconnectionWatitingTime);
+};
+
+const reconnectUpdateOrderBooksStream = (
+  remainingOrderBooks: OrderBook,
+  marketIds: string[]
+) => {
+  UPDATED_ORDERBOOKS_RECONNECTION.reconnectionAttempts++;
+  const {
+    reconnectionAttempts,
+    maxReconnectionAttempts,
+    reconnectionWatitingTime,
+  } = UPDATED_ORDERBOOKS_RECONNECTION;
+  if (reconnectionAttempts > maxReconnectionAttempts) return;
+
+  setTimeout(() => {
+    streamUpdatedOrderBook.unsubscribe();
+    restartUpdatedOrderBooksStream(remainingOrderBooks, marketIds);
+  }, reconnectionAttempts * reconnectionWatitingTime);
+};
+
+export { initializeOrderBooks, restartRemainingOrderBooksStream };

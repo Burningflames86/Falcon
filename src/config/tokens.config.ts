@@ -1,0 +1,6 @@
+import { StringValue } from "ms";
+
+const SESSION_TOKEN_ACTIVATION_DURATION = "15min" as StringValue;
+const REFRESH_TOKEN_ACTIVATION_DURATION = "1hr" as StringValue;
+
+export { SESSION_TOKEN_ACTIVATION_DURATION, REFRESH_TOKEN_ACTIVATION_DURATION };
