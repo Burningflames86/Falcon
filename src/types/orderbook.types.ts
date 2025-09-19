@@ -1,15 +1,18 @@
 interface Orders {
   price: string;
   quantity: string;
-  timestamp: number;
+}
+
+interface MarketOrders {
+  [step: number]: {
+    buys: Orders[];
+    sells: Orders[];
+  };
+  sequence: number;
 }
 
 interface OrderBook {
-  [marketId: string]: {
-    buys: Orders[];
-    sells: Orders[];
-    sequence: number;
-  };
+  [marketId: string]: MarketOrders;
 }
 
 interface BestUpdatedOrders {
@@ -23,4 +26,4 @@ interface sentOrderBook {
   sells: Orders[];
 }
 
-export { Orders, OrderBook, BestUpdatedOrders, sentOrderBook };
+export { Orders, OrderBook, MarketOrders, BestUpdatedOrders, sentOrderBook };

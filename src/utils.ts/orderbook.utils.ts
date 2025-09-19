@@ -3,63 +3,108 @@ import { MAX_ORDER_LIMIT } from "../config/orderbook.config";
 
 import { indexerGrpcDerivativesApi } from "../config/indexerStream.config";
 
-interface OrderMaps {
-  [price: string]: Orders;
-}
-
 const modifyBestOrders = (
   prevOrders: Orders[],
   newOrders: Orders[],
+  step: number,
   isBuyOrder: boolean
 ) => {
-  prevOrders.length = 0;
-  prevOrders.push(
-    ...newOrders
-      .sort((a, b) =>
-        isBuyOrder
-          ? Number(b.price) - Number(a.price)
-          : Number(a.price) - Number(b.price)
-      )
-      .slice(0, MAX_ORDER_LIMIT)
+  newOrders.sort((a, b) =>
+    isBuyOrder
+      ? Number(b.price) - Number(a.price)
+      : Number(a.price) - Number(b.price)
   );
+  const aggregatedOrders = aggregateOrdersbyStep(
+    newOrders,
+    step,
+    isBuyOrder
+  ).slice(0, MAX_ORDER_LIMIT);
+  prevOrders.length = 0;
+  prevOrders.push(...aggregatedOrders);
 };
 
 const getBestUpdatedOrders = (
   prevOrders: Orders[],
   newOrders: Orders[],
+  step: number,
   isBuyOrder: boolean
 ): BestUpdatedOrders => {
-  const prevOrdersMap: OrderMaps = {};
-  prevOrders.map((order) => (prevOrdersMap[order.price] = order));
+  const aggregatedOrders: Orders[] = aggregateOrdersbyStep(
+    newOrders,
+    step,
+    isBuyOrder
+  );
+  const prevOrderMaps: { [price: string]: Orders } = {};
+  prevOrders.map((orders) => (prevOrderMaps[orders.price] = orders));
 
-  newOrders.map((order) => {
-    const price = order.price;
-    const quantity = order.quantity;
-    if (order.price in prevOrdersMap) prevOrdersMap[price].quantity = quantity;
-    else if (order.price !== "0") prevOrdersMap[price] = order;
+  aggregatedOrders.forEach((orders) => {
+    const prevOrder = prevOrderMaps[orders.price];
+    const qty = Number(orders.quantity);
+    if (prevOrder) {
+      if (qty > 0)
+        prevOrder.quantity = String(Number(prevOrder.quantity) + qty);
+      else delete prevOrderMaps[orders.price];
+    } else {
+      if (qty > 0) prevOrderMaps[orders.price] = orders;
+    }
   });
 
   const newBestUpdatedOrders: Orders[] = [];
   modifyBestOrders(
     newBestUpdatedOrders,
-    Object.values(prevOrdersMap),
+    Object.values(prevOrderMaps),
+    step,
     isBuyOrder
   );
 
   const changeInOrders =
-    JSON.stringify(prevOrders) != JSON.stringify(newBestUpdatedOrders);
+    JSON.stringify(newBestUpdatedOrders) != JSON.stringify(prevOrders);
 
   return { changeInOrders, newBestUpdatedOrders };
 };
 
+const aggregateOrdersbyStep = (
+  orders: Orders[],
+  step: number,
+  isBuyOrder: boolean
+): Orders[] => {
+  const bucketMap = new Map<number, number>();
+
+  for (const { price, quantity } of orders) {
+    const priceNum = Number(price);
+    const qtyNum = Number(quantity);
+
+    const bucket = isBuyOrder
+      ? Math.floor(priceNum / step) * step
+      : Math.ceil(priceNum / step) * step;
+
+    bucketMap.set(bucket, (bucketMap.get(bucket) || 0) + qtyNum);
+  }
+
+  return Array.from(bucketMap.entries()).map(([bucket, totalQty]) => ({
+    price: bucket.toString(),
+    quantity: totalQty.toString(),
+  }));
+};
+
 const fetchOrderBookOfNewMarket = async (
   marketId: string,
-  orderBooks: OrderBook
+  orderBooks: OrderBook,
+  step: number
 ) => {
-  const new_orders = await indexerGrpcDerivativesApi.fetchOrderbookV2(marketId);
-  orderBooks[marketId] = { buys: [], sells: [], sequence: new_orders.sequence };
-  modifyBestOrders(orderBooks[marketId].buys, new_orders.buys, true);
-  modifyBestOrders(orderBooks[marketId].sells, new_orders.sells, false);
+  const newOrders = await indexerGrpcDerivativesApi.fetchOrderbookV2(marketId);
+
+  if (!orderBooks[marketId])
+    orderBooks[marketId] = { sequence: newOrders.sequence };
+  orderBooks[marketId][step] = { buys: [], sells: [] };
+
+  modifyBestOrders(orderBooks[marketId][step].buys, newOrders.buys, step, true);
+  modifyBestOrders(
+    orderBooks[marketId][step].sells,
+    newOrders.sells,
+    step,
+    false
+  );
 };
 
 export { modifyBestOrders, getBestUpdatedOrders, fetchOrderBookOfNewMarket };

@@ -2,8 +2,8 @@ import { Subscription } from "rxjs";
 
 import { OrderBook } from "../types/orderbook.types";
 import { indexergrpcDerivativesStream } from "../config/indexerStream.config";
+import { topMarketIds } from "../config/markets.config";
 import {
-  topMarketIds,
   topOrderBooks,
   COMPLETE_ORDERBOOKS_RECONNECTION,
   UPDATED_ORDERBOOKS_RECONNECTION,
@@ -27,11 +27,13 @@ const initializeOrderBooks = () => {
     marketIds: topMarketIds,
     callback: (receivedOrderBook) =>
       getCompleteOrderBook(receivedOrderBook, topOrderBooks),
+    onStatusCallback: (err) => console.log(err),
   });
   streamOrderBookUpdatesFn({
     marketIds: topMarketIds,
     callback: (receivedOrderBook) =>
       getUpdatedOrderBook(receivedOrderBook, topOrderBooks),
+    onStatusCallback: (err) => console.log(err),
   });
 };
 
