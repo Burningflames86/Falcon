@@ -5,10 +5,16 @@ interface Trade {
   tradeDirection: TradeDirection;
   executionPrice: string;
   executionQuantity: string;
+  tradeId: string;
 }
 
 interface TradeRecords {
   [marketId: string]: Trade[];
 }
 
-export { Trade, TradeRecords };
+interface LatestTrades {
+  marketId: string;
+  trades: Trade[];
+}
+
+export { Trade, TradeRecords, LatestTrades };

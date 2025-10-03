@@ -3,8 +3,6 @@ import authorizeUser from "./routes/auth.routes";
 import errorMiddleware from "./middlewares/error.middleware";
 
 import { config } from "dotenv";
-import { validateSessionToken } from "./middlewares/auth.middleware";
-import UserWalletInfo from "./types/auth.types";
 
 config();
 

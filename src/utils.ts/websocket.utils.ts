@@ -41,19 +41,25 @@ const deleteUnusedDerivativeRooms = (
   io: Server,
   remainingOrderBooks: OrderBook,
   trades: TradeRecords
-): boolean => {
-  let roomsChanged: boolean = false;
+) => {
+  let orderBookChanged: boolean = false;
+  let tradeMarketDeleted: boolean = false;
   [
     ...new Set([...Object.keys(remainingOrderBooks), ...Object.keys(trades)]),
   ].forEach((roomId) => {
     const room = io.sockets.adapter.rooms.get(roomId);
     if (!room) {
-      delete remainingOrderBooks[roomId];
-      delete trades[roomId];
-      roomsChanged = true;
+      if (remainingOrderBooks[roomId]) {
+        orderBookChanged = true;
+        delete remainingOrderBooks[roomId];
+      }
+      if (trades[roomId]) {
+        tradeMarketDeleted = true;
+        delete trades[roomId];
+      }
     }
   });
-  return roomsChanged;
+  return { orderBookChanged, tradeMarketDeleted };
 };
 
 const deleteUnusedStepRooms = (

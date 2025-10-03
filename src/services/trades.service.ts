@@ -4,27 +4,31 @@ import { sendNewTrade } from "../controllers/trades.controller";
 
 import { TRADES_RECONNECTION } from "../config/trades.config";
 import { indexergrpcDerivativesStream } from "../config/indexerStream.config";
-import { trades } from "../config/trades.config";
+import { TradeRecords } from "../types/trades.types";
+import { TradeExecutionSide } from "@injectivelabs/sdk-ts";
 
 const streamTradesFn = indexergrpcDerivativesStream.streamDerivativeTrades.bind(
   indexergrpcDerivativesStream
 );
 
 let streamTrades: Subscription;
-const startTradesStreaming = (marketId: string) => {
+const restartTradesStreaming = (tradeRecords: TradeRecords) => {
+  const activeTradeMarkets = Object.keys(tradeRecords);
+  if (!activeTradeMarkets.length) return;
   if (streamTrades) streamTrades.unsubscribe();
   streamTrades = streamTradesFn({
-    marketId,
+    marketIds: activeTradeMarkets,
+    executionSide: TradeExecutionSide.Taker,
     pagination: { startTime: Date.now(), limit: 1 },
-    callback: (recievedTrade) => sendNewTrade(recievedTrade, trades),
+    callback: (recievedTrade) => sendNewTrade(recievedTrade, tradeRecords),
     onStatusCallback: () => {
-      reconnectTradesStreaming(marketId);
+      reconnectTradesStreaming(tradeRecords);
     },
     onEndCallback: (status: any) => console.log(`CURRENT STATUS ${status}`),
   });
 };
 
-const reconnectTradesStreaming = (marketId: string) => {
+const reconnectTradesStreaming = (tradeRecords: TradeRecords) => {
   TRADES_RECONNECTION.reconnectionAttempts++;
   const {
     reconnectionAttempts,
@@ -35,8 +39,8 @@ const reconnectTradesStreaming = (marketId: string) => {
 
   setTimeout(() => {
     streamTrades.unsubscribe();
-    startTradesStreaming(marketId);
+    restartTradesStreaming(tradeRecords);
   }, reconnectionAttempts * reconnectionWatitingTime);
 };
 
-export { startTradesStreaming };
+export { restartTradesStreaming };

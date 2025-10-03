@@ -5,6 +5,10 @@ const MAX_ORDER_LIMIT: number = 10;
 const topOrderBooks: OrderBook = {};
 const remainingOrderBooks: OrderBook = {};
 
+const orderBookInitialized = {
+  isInitialized: false,
+};
+
 const COMPLETE_ORDERBOOKS_RECONNECTION = {
   reconnectionAttempts: 0,
   maxReconnectionAttempts: 3,
@@ -19,6 +23,7 @@ export {
   MAX_ORDER_LIMIT,
   COMPLETE_ORDERBOOKS_RECONNECTION,
   UPDATED_ORDERBOOKS_RECONNECTION,
+  orderBookInitialized,
   topOrderBooks,
   remainingOrderBooks,
 };

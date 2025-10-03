@@ -1,5 +1,5 @@
 import { IndexerDerivativeStreamTransformer } from "@injectivelabs/sdk-ts";
-import { OrderBook } from "../types/orderbook.types";
+import { OrderBook, Orders } from "../types/orderbook.types";
 import { sentOrderBook } from "../types/orderbook.types";
 import { MarketDataError } from "../types/websocket.types";
 
@@ -21,7 +21,11 @@ import {
   deleteUnusedStepRooms,
   removeFromAllStepRooms,
 } from "../utils.ts/websocket.utils";
-import { remainingOrderBooks, topOrderBooks } from "../config/orderbook.config";
+import {
+  remainingOrderBooks,
+  topOrderBooks,
+  orderBookInitialized,
+} from "../config/orderbook.config";
 
 const getCompleteOrderBook = (
   receivedOrderBook: ReturnType<
@@ -56,6 +60,14 @@ const getCompleteOrderBook = (
     }
 
   prevOrders.sequence = recievedOrders.sequence;
+
+  if (!orderBookInitialized.isInitialized && topMarketIds.includes(marketId)) {
+    const topMarketsLength = Object.keys(topOrderBooks).length;
+    if (topMarketsLength == topMarketIds.length) {
+      console.log("Ready For Clients");
+      orderBookInitialized.isInitialized = true;
+    }
+  }
 };
 
 const getUpdatedOrderBook = (
@@ -154,7 +166,7 @@ const changeOrderBookSteps = async (
         code: "ROOM_NOT_ASSIGNED",
         msg: "Derivative Room is not assigned",
       });
-    socket.disconnect();
+    // socket.disconnect();
     return;
   }
   const oracleScaleFactor = Math.pow(10, markets[marketId].oracleScaleFactor);
@@ -185,6 +197,7 @@ const changeOrderBookSteps = async (
   }
 
   const currentRoom = `${marketId}_${step}`;
+  let ordersOfNewMarket: { buys: Orders[]; sells: Orders[] } | undefined;
 
   if (socket.rooms.has(currentRoom)) return;
 
@@ -194,7 +207,7 @@ const changeOrderBookSteps = async (
 
   const stepOrders = orderBook[step];
   if (!stepOrders)
-    await fetchOrderBookOfNewMarket(
+    ordersOfNewMarket = await fetchOrderBookOfNewMarket(
       marketId,
       isRoomIdInTopMarket ? topOrderBooks : remainingOrderBooks,
       step
@@ -203,8 +216,10 @@ const changeOrderBookSteps = async (
   if (callback)
     callback({
       marketId,
-      buys: orderBook[step].buys,
-      sells: orderBook[step].sells,
+      buys: ordersOfNewMarket ? ordersOfNewMarket.buys : orderBook[step].buys,
+      sells: ordersOfNewMarket
+        ? ordersOfNewMarket.sells
+        : orderBook[step].sells,
     });
 
   removeFromAllStepRooms(socket, marketId, step, orderBook);

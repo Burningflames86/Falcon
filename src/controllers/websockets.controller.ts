@@ -1,6 +1,6 @@
 import { Server, Socket } from "socket.io";
 
-import { sentOrderBook } from "../types/orderbook.types";
+import { Orders, sentOrderBook } from "../types/orderbook.types";
 import { MarketDataError } from "../types/websocket.types";
 
 import {
@@ -8,7 +8,11 @@ import {
   remainingMarketIds,
   markets,
 } from "../config/markets.config";
-import { topOrderBooks, remainingOrderBooks } from "../config/orderbook.config";
+import {
+  topOrderBooks,
+  remainingOrderBooks,
+  orderBookInitialized,
+} from "../config/orderbook.config";
 
 import { restartRemainingOrderBooksStream } from "../services/orderbook.service";
 
@@ -17,10 +21,10 @@ import {
   removeFromAllDerivativeRooms,
 } from "../utils.ts/websocket.utils";
 
-import { sendLatestTrades } from "./trades.controller";
 import { trades } from "../config/trades.config";
-import { startTradesStreaming } from "../services/trades.service";
+import { restartTradesStreaming } from "../services/trades.service";
 import { fetchOrderBookOfNewMarket } from "../utils.ts/orderbook.utils";
+import { sendLatestTrades } from "./trades.controller";
 
 const joinDerivativeRooms = async (
   io: Server,
@@ -28,7 +32,7 @@ const joinDerivativeRooms = async (
   marketId: string,
   callback?: (response: sentOrderBook | MarketDataError) => void
 ) => {
-  if (socket.rooms.has(marketId)) return;
+  if (socket.rooms.has(marketId) || !orderBookInitialized.isInitialized) return;
 
   const isRoomIdInTopMarket = topMarketIds.includes(marketId);
   const isRoomIdInRemainingMarket = remainingMarketIds.includes(marketId);
@@ -45,19 +49,22 @@ const joinDerivativeRooms = async (
     return;
   }
 
+  let ordersOfNewMarket: { buys: Orders[]; sells: Orders[] } | undefined;
+
   const oracleScaleFactor = Math.pow(10, markets[marketId].oracleScaleFactor);
   const minPriceTickSize =
     markets[marketId].minPriceTickSize * oracleScaleFactor;
 
-  let remainingMarketAlreadyExists: boolean = marketId in remainingOrderBooks;
-  const isDerviativeMissing =
-    isRoomIdInRemainingMarket && !remainingMarketAlreadyExists;
-  let isMinStepOrderBookMissing: boolean =
+  const remainingMarketAlreadyExists: boolean = marketId in remainingOrderBooks;
+  const isMinStepOrderBookMissing: boolean =
     remainingMarketAlreadyExists &&
-    !remainingOrderBooks[marketId][minPriceTickSize];
+    !Boolean(remainingOrderBooks[marketId][minPriceTickSize]);
 
-  if (isDerviativeMissing || isMinStepOrderBookMissing)
-    await fetchOrderBookOfNewMarket(
+  if (
+    isRoomIdInRemainingMarket &&
+    (!remainingMarketAlreadyExists || isMinStepOrderBookMissing)
+  )
+    ordersOfNewMarket = await fetchOrderBookOfNewMarket(
       marketId,
       remainingOrderBooks,
       minPriceTickSize
@@ -66,12 +73,16 @@ const joinDerivativeRooms = async (
   if (callback)
     callback({
       marketId,
-      buys: isRoomIdInTopMarket
-        ? topOrderBooks[marketId][minPriceTickSize].buys
-        : remainingOrderBooks[marketId][minPriceTickSize].buys,
-      sells: isRoomIdInTopMarket
-        ? topOrderBooks[marketId][minPriceTickSize].sells
-        : remainingOrderBooks[marketId][minPriceTickSize].sells,
+      buys: ordersOfNewMarket
+        ? ordersOfNewMarket.buys
+        : isRoomIdInTopMarket
+        ? topOrderBooks[marketId][minPriceTickSize].buys ?? []
+        : remainingOrderBooks[marketId][minPriceTickSize].buys ?? [],
+      sells: ordersOfNewMarket
+        ? ordersOfNewMarket.sells
+        : isRoomIdInTopMarket
+        ? topOrderBooks[marketId][minPriceTickSize].sells ?? []
+        : remainingOrderBooks[marketId][minPriceTickSize].sells ?? [],
     });
 
   removeFromAllDerivativeRooms(socket, marketId, {
@@ -81,20 +92,26 @@ const joinDerivativeRooms = async (
 
   socket.join(marketId);
   socket.join(`${marketId}_${minPriceTickSize}`);
-  io.to(marketId).emit(
-    "multiple_trades",
-    await sendLatestTrades(marketId, trades)
-  );
-  startTradesStreaming(marketId);
 
-  const roomsChanged = deleteUnusedDerivativeRooms(
+  const { orderBookChanged, tradeMarketDeleted } = deleteUnusedDerivativeRooms(
     io,
     remainingOrderBooks,
     trades
   );
 
-  if (roomsChanged || isDerviativeMissing)
+  if (
+    orderBookChanged ||
+    (isRoomIdInRemainingMarket && !remainingMarketAlreadyExists)
+  )
     restartRemainingOrderBooksStream(remainingOrderBooks);
+
+  const { latestTrades, newTradeMarketAdded } = await sendLatestTrades(
+    marketId,
+    trades
+  );
+  io.to(socket.id).emit("batched_trades", latestTrades);
+
+  if (newTradeMarketAdded || tradeMarketDeleted) restartTradesStreaming(trades);
 };
 
 export { joinDerivativeRooms };

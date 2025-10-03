@@ -91,7 +91,7 @@ const fetchOrderBookOfNewMarket = async (
   marketId: string,
   orderBooks: OrderBook,
   step: number
-) => {
+): Promise<{ buys: Orders[]; sells: Orders[] }> => {
   const newOrders = await indexerGrpcDerivativesApi.fetchOrderbookV2(marketId);
 
   if (!orderBooks[marketId])
@@ -105,6 +105,10 @@ const fetchOrderBookOfNewMarket = async (
     step,
     false
   );
+  return {
+    buys: orderBooks[marketId][step].buys,
+    sells: orderBooks[marketId][step].sells,
+  };
 };
 
 export { modifyBestOrders, getBestUpdatedOrders, fetchOrderBookOfNewMarket };

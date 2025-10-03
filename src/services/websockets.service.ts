@@ -6,22 +6,22 @@ import { MarketDataError } from "../types/websocket.types";
 import { joinDerivativeRooms } from "../controllers/websockets.controller";
 import { changeOrderBookSteps } from "../controllers/orderbook.controllers";
 
-const listenWSEvents = (io: Server) => {
-  io.on("connection", (socket: Socket) => {
+const listenWSEvents = async (io: Server) => {
+  io.on("connection", async (socket: Socket) => {
     socket.on(
       "join-derivative-room",
-      (
+      async (
         marketId: string,
         callback?: (response: sentOrderBook | MarketDataError) => void
-      ) => joinDerivativeRooms(io, socket, marketId, callback)
+      ) => await joinDerivativeRooms(io, socket, marketId, callback)
     );
     socket.on(
       "change-orderbook-step",
-      (
+      async (
         marketId: string,
         step: number,
         callback?: (Response: sentOrderBook | MarketDataError) => void
-      ) => changeOrderBookSteps(socket, marketId, step, callback)
+      ) => await changeOrderBookSteps(socket, marketId, step, callback)
     );
   });
 };
