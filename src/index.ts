@@ -2,6 +2,8 @@ import app from "./server";
 import { createServer } from "http";
 import { Server } from "socket.io";
 
+import { startBackgroundJobs } from "./jobs";
+
 import { initializeOrderBooks } from "./services/orderbook.service";
 import listenWSEvents from "./services/websockets.service";
 
@@ -16,6 +18,7 @@ const io: Server = new Server(httpServer, {
 
 httpServer.listen(3000, () => {
   initializeOrderBooks();
+  startBackgroundJobs();
   console.log("Server running on 3000");
 });
 

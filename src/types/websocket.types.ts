@@ -1,10 +1,14 @@
-type MarketDataError = {
+enum SocketClientEvents {
+  JoinDerivative = "join-derivative-room",
+  ChangeStep = "change-orderbook-step",
+}
+
+type SocketError = {
   error: boolean;
-  code: "INVALID_MARKET_ID" | "ROOM_NOT_ASSIGNED" | "INVALID_STEP_NUMBER";
-  msg:
-    | "The marketId provided is invalid"
-    | "Derivative Room is not assigned"
-    | "The Step provided is invalid";
+  event: SocketClientEvents;
+  code: string;
+  msg: string;
+  retryAfterSeconds?: number;
 };
 
-export { MarketDataError };
+export { SocketError, SocketClientEvents };

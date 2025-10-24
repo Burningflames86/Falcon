@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { verifySessionJwtSignature } from "@turnkey/crypto";
 import { UnauthorizedUserError } from "../errors/customErrors";
-import { generateJWT, validateToken } from "../utils.ts/token.utils";
+import { generateJWT, validateToken } from "../utils/token.utils";
 
 const authorizeUser = async (req: Request, res: Response) => {
   const { turnkeyToken }: { turnkeyToken: string } = req.body;
@@ -24,7 +24,7 @@ const authorizeUser = async (req: Request, res: Response) => {
 
   if (!expiry || !publicKey || !sessionType || !userId || !organizationId)
     throw new UnauthorizedUserError(
-      "turnkey session token's payload missing required fields"
+      "turnkey session token's payload missing required fields",
     );
 
   if (expiry * 1000 < Date.now())

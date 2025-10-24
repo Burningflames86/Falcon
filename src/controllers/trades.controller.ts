@@ -1,14 +1,14 @@
 import { IndexerDerivativeStreamTransformer } from "@injectivelabs/sdk-ts";
 
 import { Trade, TradeRecords } from "../types/trades.types";
-import { fetchLatestTrades } from "../utils.ts/trades.utils";
+import { fetchLatestTrades } from "../utils/trades.utils";
 
 import { MAX_TRADES_LIMIT, TRADES_RECONNECTION } from "../config/trades.config";
 import io from "../index";
 
 const sendLatestTrades = async (
   marketId: string,
-  trades: TradeRecords
+  trades: TradeRecords,
 ): Promise<{
   latestTrades: { marketId: string; trades: Trade[] };
   newTradeMarketAdded: boolean;
@@ -29,7 +29,7 @@ const sendNewTrade = (
   recievedTrade: ReturnType<
     typeof IndexerDerivativeStreamTransformer.tradesStreamCallback
   >,
-  existing_trades: TradeRecords
+  existing_trades: TradeRecords,
 ) => {
   TRADES_RECONNECTION.reconnectionAttempts = 0;
   if (!recievedTrade.trade) return;

@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from "express";
-import { validateToken } from "../utils.ts/token.utils";
+import { validateToken } from "../utils/token.utils";
 import { SessionTokenPayload } from "../types/tokens.types";
 import { UnauthorizedUserError } from "../errors/customErrors";
 
 const validateSessionToken = (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) => {
   const authHeader = req.headers.authorization;
   if (!authHeader)

@@ -1,7 +1,7 @@
 import { IndexerDerivativeStreamTransformer } from "@injectivelabs/sdk-ts";
 import { OrderBook, Orders } from "../types/orderbook.types";
 import { sentOrderBook } from "../types/orderbook.types";
-import { MarketDataError } from "../types/websocket.types";
+import { SocketClientEvents, SocketError } from "../types/websocket.types";
 
 import {
   topMarketIds,
@@ -15,12 +15,12 @@ import {
   modifyBestOrders,
   getBestUpdatedOrders,
   fetchOrderBookOfNewMarket,
-} from "../utils.ts/orderbook.utils";
+} from "../utils/orderbook.utils";
 import { Socket } from "socket.io";
 import {
   deleteUnusedStepRooms,
   removeFromAllStepRooms,
-} from "../utils.ts/websocket.utils";
+} from "../utils/websocket.utils";
 import {
   remainingOrderBooks,
   topOrderBooks,
@@ -31,7 +31,7 @@ const getCompleteOrderBook = (
   receivedOrderBook: ReturnType<
     typeof IndexerDerivativeStreamTransformer.orderbookV2StreamCallback
   >,
-  orderBooks: OrderBook
+  orderBooks: OrderBook,
 ) => {
   const recievedOrders = receivedOrderBook.orderbook;
   if (!recievedOrders) return;
@@ -40,7 +40,7 @@ const getCompleteOrderBook = (
   if (!orderBooks[marketId]) {
     const oracleScaleFactor: number = Math.pow(
       10,
-      markets[marketId].oracleScaleFactor
+      markets[marketId].oracleScaleFactor,
     );
     const minPriceTickSize: number =
       markets[marketId].minPriceTickSize * oracleScaleFactor;
@@ -74,7 +74,7 @@ const getUpdatedOrderBook = (
   receivedOrderBook: ReturnType<
     typeof IndexerDerivativeStreamTransformer.orderbookV2StreamCallback
   >,
-  orderBooks: OrderBook
+  orderBooks: OrderBook,
 ) => {
   const marketId = receivedOrderBook.marketId;
   const recievedOrders = receivedOrderBook.orderbook;
@@ -100,7 +100,7 @@ const getUpdatedOrderBook = (
           orders.buys,
           newBuysOrders,
           Number(step),
-          true
+          true,
         );
         if (changeInBuyOrders) {
           orders.buys.length = 0;
@@ -119,7 +119,7 @@ const getUpdatedOrderBook = (
           orders.sells,
           newSellOrders,
           Number(step),
-          false
+          false,
         );
         if (changeInSellOrders) {
           orders.sells.length = 0;
@@ -145,13 +145,16 @@ const changeOrderBookSteps = async (
   socket: Socket,
   marketId: string,
   step: number,
-  callback?: (response: sentOrderBook | MarketDataError) => void
+  callback?: (response: sentOrderBook | SocketError) => void,
 ) => {
+  const event = SocketClientEvents.ChangeStep;
+
   const isRoomIdInTopMarket = topMarketIds.includes(marketId);
   const isRoomIdInRemainingMarket = remainingMarketIds.includes(marketId);
   if (!isRoomIdInTopMarket && !isRoomIdInRemainingMarket) {
     if (callback)
       callback({
+        event,
         error: true,
         code: "INVALID_MARKET_ID",
         msg: "The marketId provided is invalid",
@@ -162,6 +165,7 @@ const changeOrderBookSteps = async (
   if (!socket.rooms.has(marketId)) {
     if (callback)
       callback({
+        event,
         error: true,
         code: "ROOM_NOT_ASSIGNED",
         msg: "Derivative Room is not assigned",
@@ -189,6 +193,7 @@ const changeOrderBookSteps = async (
     if (callback)
       callback({
         error: true,
+        event: SocketClientEvents.ChangeStep,
         code: "INVALID_STEP_NUMBER",
         msg: "The Step provided is invalid",
       });
@@ -210,7 +215,7 @@ const changeOrderBookSteps = async (
     ordersOfNewMarket = await fetchOrderBookOfNewMarket(
       marketId,
       isRoomIdInTopMarket ? topOrderBooks : remainingOrderBooks,
-      step
+      step,
     );
 
   if (callback)
