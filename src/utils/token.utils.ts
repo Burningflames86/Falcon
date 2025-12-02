@@ -1,42 +1,71 @@
-import {
-  SessionTokenPayload,
-  RefreshTokenPayload,
-  TokenPayload,
-} from "../types/tokens.types";
-import jwt from "jsonwebtoken";
-import { StringValue } from "ms";
-import { SESSION_TOKEN_ACTIVATION_DURATION } from "../config/tokens.config";
+import { Response } from "express";
 
-const generateJWT = (
-  payload: SessionTokenPayload | RefreshTokenPayload
-): string => {
+import { TokenType, UserTokenPayload } from "../types/tokens.types";
+import jwt, { JwtPayload } from "jsonwebtoken";
+import { StringValue } from "ms";
+import {
+  sessionTokenActivationDuration,
+  refreshTokenActivationDuration,
+} from "../config/tokens.config";
+
+const generateJWT = (payload: UserTokenPayload): string => {
   let secretKey: string;
   let expiresIn: StringValue;
   if (payload.tokenType == "sessionToken") {
     secretKey = process.env.JWT_SESSION_SECRET_KEY as string;
-    expiresIn = SESSION_TOKEN_ACTIVATION_DURATION;
+    expiresIn = sessionTokenActivationDuration.expiresInString;
   } else {
     secretKey = process.env.JWT_REFRESH_SECRET_KEY as string;
-    expiresIn = SESSION_TOKEN_ACTIVATION_DURATION;
+    expiresIn = refreshTokenActivationDuration.expiresInString;
   }
-  return jwt.sign(payload, secretKey as string, { expiresIn });
+  return jwt.sign(payload, secretKey, { expiresIn });
 };
 
 const validateToken = (
   token: string,
-  tokenType: "sessionToken" | "refreshToken"
-): SessionTokenPayload | RefreshTokenPayload => {
+  tokenType: TokenType,
+): UserTokenPayload => {
   const secretKey =
     tokenType == "sessionToken"
       ? process.env.JWT_SESSION_SECRET_KEY
       : process.env.JWT_REFRESH_SECRET_KEY;
-  const payload: TokenPayload = jwt.verify(
+  const payload: JwtPayload & UserTokenPayload = jwt.verify(
     token,
-    secretKey as string
-  ) as TokenPayload;
+    secretKey as string,
+  ) as JwtPayload & UserTokenPayload;
   delete payload.exp;
   delete payload.iat;
   return { ...payload, tokenType };
 };
 
-export { generateJWT, validateToken };
+const createJwtCookies = ({
+  tokenPayload,
+  res,
+}: {
+  tokenPayload: UserTokenPayload;
+  res: Response;
+}) => {
+  const sessionToken = generateJWT({
+    ...tokenPayload,
+    tokenType: TokenType.session,
+  });
+  const refreshToken = generateJWT({
+    ...tokenPayload,
+    tokenType: TokenType.refresh,
+  });
+
+  res.cookie("sessionToken", sessionToken, {
+    sameSite: "strict",
+    httpOnly: true,
+    secure: true,
+    maxAge: sessionTokenActivationDuration.maxAgeMiliSeconds,
+  });
+  res.cookie("refreshToken", refreshToken, {
+    sameSite: "strict",
+    httpOnly: true,
+    secure: true,
+    maxAge: refreshTokenActivationDuration.maxAgeMiliSeconds,
+  });
+};
+
+export { generateJWT, validateToken, createJwtCookies };

@@ -35,6 +35,7 @@ const getCompleteOrderBook = (
 ) => {
   const recievedOrders = receivedOrderBook.orderbook;
   if (!recievedOrders) return;
+
   const marketId = receivedOrderBook.marketId;
 
   if (!orderBooks[marketId]) {

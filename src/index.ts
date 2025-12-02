@@ -1,3 +1,5 @@
+import "reflect-metadata";
+
 import app from "./server";
 import { createServer } from "http";
 import { Server } from "socket.io";
@@ -10,8 +12,9 @@ import listenWSEvents from "./services/websockets.service";
 const httpServer = createServer(app);
 
 const io: Server = new Server(httpServer, {
+  upgradeTimeout: 1000,
   cors: {
-    origin: "http://localhost:5173",
+    origin: "https://falq-temp.vercel.app/",
     credentials: true,
   },
 });

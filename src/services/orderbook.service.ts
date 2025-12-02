@@ -15,11 +15,11 @@ import {
 
 const streamCompleteOrderBookFn =
   indexergrpcDerivativesStream.streamDerivativeOrderbookV2.bind(
-    indexergrpcDerivativesStream
+    indexergrpcDerivativesStream,
   );
 const streamOrderBookUpdatesFn =
   indexergrpcDerivativesStream.streamDerivativeOrderbookUpdate.bind(
-    indexergrpcDerivativesStream
+    indexergrpcDerivativesStream,
   );
 
 const initializeOrderBooks = () => {
@@ -53,7 +53,7 @@ const restartRemainingOrderBooksStream = (remainingOrderBooks: OrderBook) => {
 
 const restartCompleteOrderBooksStream = (
   remainingOrderBooks: OrderBook,
-  marketIds: string[]
+  marketIds: string[],
 ) => {
   streamCompleteOrderBook = streamCompleteOrderBookFn({
     marketIds: marketIds,
@@ -63,12 +63,15 @@ const restartCompleteOrderBooksStream = (
     },
     onStatusCallback: () =>
       reconnectCompleteOrderBooksStream(remainingOrderBooks, marketIds),
+    onEndCallback: (status: any) => {
+      console.log(`COMPLETE ORDERBOOK INDEXER ENDED ${status}`);
+    },
   });
 };
 
 const restartUpdatedOrderBooksStream = (
   remainingOrderBooks: OrderBook,
-  marketIds: string[]
+  marketIds: string[],
 ) => {
   streamUpdatedOrderBook = streamOrderBookUpdatesFn({
     marketIds: marketIds,
@@ -78,12 +81,15 @@ const restartUpdatedOrderBooksStream = (
     },
     onStatusCallback: () =>
       reconnectUpdateOrderBooksStream(remainingOrderBooks, marketIds),
+    onEndCallback: (status: any) => {
+      console.log(`UPDATE ORDERBOOK INDEXER ENDED ${status}`);
+    },
   });
 };
 
 const reconnectCompleteOrderBooksStream = (
   remainingOrderBooks: OrderBook,
-  marketIds: string[]
+  marketIds: string[],
 ) => {
   COMPLETE_ORDERBOOKS_RECONNECTION.reconnectionAttempts++;
   const {
@@ -91,17 +97,25 @@ const reconnectCompleteOrderBooksStream = (
     maxReconnectionAttempts,
     reconnectionWatitingTime,
   } = COMPLETE_ORDERBOOKS_RECONNECTION;
-  if (reconnectionAttempts > maxReconnectionAttempts) return;
+  if (reconnectionAttempts >= maxReconnectionAttempts) {
+    console.log(
+      "RECONNECTION ATTEMPTS REACHED COMPLETE_ORDERBOOKS_RECONNECTION",
+    );
+    return;
+  }
 
-  setTimeout(() => {
-    streamCompleteOrderBook.unsubscribe();
-    restartCompleteOrderBooksStream(remainingOrderBooks, marketIds);
-  }, reconnectionAttempts * reconnectionWatitingTime);
+  setTimeout(
+    () => {
+      streamCompleteOrderBook.unsubscribe();
+      restartCompleteOrderBooksStream(remainingOrderBooks, marketIds);
+    },
+    reconnectionAttempts * reconnectionWatitingTime * 150,
+  );
 };
 
 const reconnectUpdateOrderBooksStream = (
   remainingOrderBooks: OrderBook,
-  marketIds: string[]
+  marketIds: string[],
 ) => {
   UPDATED_ORDERBOOKS_RECONNECTION.reconnectionAttempts++;
   const {
@@ -109,12 +123,20 @@ const reconnectUpdateOrderBooksStream = (
     maxReconnectionAttempts,
     reconnectionWatitingTime,
   } = UPDATED_ORDERBOOKS_RECONNECTION;
-  if (reconnectionAttempts > maxReconnectionAttempts) return;
+  if (reconnectionAttempts >= maxReconnectionAttempts) {
+    console.log(
+      "RECONNECTION ATTEMPTS REACHED UPDATE UPDATED_ORDERBOOKS_RECONNECTION",
+    );
+    return;
+  }
 
-  setTimeout(() => {
-    streamUpdatedOrderBook.unsubscribe();
-    restartUpdatedOrderBooksStream(remainingOrderBooks, marketIds);
-  }, reconnectionAttempts * reconnectionWatitingTime);
+  setTimeout(
+    () => {
+      streamUpdatedOrderBook.unsubscribe();
+      restartUpdatedOrderBooksStream(remainingOrderBooks, marketIds);
+    },
+    reconnectionAttempts * reconnectionWatitingTime * 500,
+  );
 };
 
 export { initializeOrderBooks, restartRemainingOrderBooksStream };

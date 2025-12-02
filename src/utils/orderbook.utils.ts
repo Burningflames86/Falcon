@@ -2,22 +2,23 @@ import { Orders, BestUpdatedOrders, OrderBook } from "../types/orderbook.types";
 import { MAX_ORDER_LIMIT } from "../config/orderbook.config";
 
 import { indexerGrpcDerivativesApi } from "../config/indexerStream.config";
+import { markets } from "../config/markets.config";
 
 const modifyBestOrders = (
   prevOrders: Orders[],
   newOrders: Orders[],
   step: number,
-  isBuyOrder: boolean
+  isBuyOrder: boolean,
 ) => {
   newOrders.sort((a, b) =>
     isBuyOrder
       ? Number(b.price) - Number(a.price)
-      : Number(a.price) - Number(b.price)
+      : Number(a.price) - Number(b.price),
   );
   const aggregatedOrders = aggregateOrdersbyStep(
     newOrders,
     step,
-    isBuyOrder
+    isBuyOrder,
   ).slice(0, MAX_ORDER_LIMIT);
   prevOrders.length = 0;
   prevOrders.push(...aggregatedOrders);
@@ -27,12 +28,12 @@ const getBestUpdatedOrders = (
   prevOrders: Orders[],
   newOrders: Orders[],
   step: number,
-  isBuyOrder: boolean
+  isBuyOrder: boolean,
 ): BestUpdatedOrders => {
   const aggregatedOrders: Orders[] = aggregateOrdersbyStep(
     newOrders,
     step,
-    isBuyOrder
+    isBuyOrder,
   );
   const prevOrderMaps: { [price: string]: Orders } = {};
   prevOrders.map((orders) => (prevOrderMaps[orders.price] = orders));
@@ -54,7 +55,7 @@ const getBestUpdatedOrders = (
     newBestUpdatedOrders,
     Object.values(prevOrderMaps),
     step,
-    isBuyOrder
+    isBuyOrder,
   );
 
   const changeInOrders =
@@ -66,7 +67,7 @@ const getBestUpdatedOrders = (
 const aggregateOrdersbyStep = (
   orders: Orders[],
   step: number,
-  isBuyOrder: boolean
+  isBuyOrder: boolean,
 ): Orders[] => {
   const bucketMap = new Map<number, number>();
 
@@ -90,7 +91,7 @@ const aggregateOrdersbyStep = (
 const fetchOrderBookOfNewMarket = async (
   marketId: string,
   orderBooks: OrderBook,
-  step: number
+  step: number,
 ): Promise<{ buys: Orders[]; sells: Orders[] }> => {
   const newOrders = await indexerGrpcDerivativesApi.fetchOrderbookV2(marketId);
 
@@ -103,7 +104,7 @@ const fetchOrderBookOfNewMarket = async (
     orderBooks[marketId][step].sells,
     newOrders.sells,
     step,
-    false
+    false,
   );
   return {
     buys: orderBooks[marketId][step].buys,
@@ -111,4 +112,14 @@ const fetchOrderBookOfNewMarket = async (
   };
 };
 
-export { modifyBestOrders, getBestUpdatedOrders, fetchOrderBookOfNewMarket };
+const calculateMinPriceTickSize = (marketId: string) => {
+  const oracleScaleFactor = Math.pow(10, markets[marketId].oracleScaleFactor);
+  return markets[marketId].minPriceTickSize * oracleScaleFactor;
+};
+
+export {
+  modifyBestOrders,
+  getBestUpdatedOrders,
+  fetchOrderBookOfNewMarket,
+  calculateMinPriceTickSize,
+};

@@ -1,7 +1,6 @@
-interface UserWalletInfo {
-  publicKey: string;
-  userId: string;
+interface User {
+  walletAccountAddress: string;
   organizationId: string;
 }
 
-export default UserWalletInfo;
+export { User };

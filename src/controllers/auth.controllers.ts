@@ -1,72 +1,128 @@
 import { Request, Response } from "express";
-import { verifySessionJwtSignature } from "@turnkey/crypto";
-import { UnauthorizedUserError } from "../errors/customErrors";
-import { generateJWT, validateToken } from "../utils/token.utils";
+import { Turnkey } from "@turnkey/sdk-server";
+import { config } from "dotenv";
 
-const authorizeUser = async (req: Request, res: Response) => {
-  const { turnkeyToken }: { turnkeyToken: string } = req.body;
-  try {
-    const isTokenValid = await verifySessionJwtSignature(turnkeyToken);
-    if (!isTokenValid)
-      throw new UnauthorizedUserError("invalid turnkey session token");
-  } catch (err) {
-    throw new UnauthorizedUserError("invalid turnkey session token");
+import { createJwtCookies, validateToken } from "../utils/token.utils";
+import {
+  areCredentialsValid,
+  compressPublicKey,
+  createDelegatedTransactionsPolicyPayload,
+  createSubOrgPayloadForNewUser,
+} from "../utils/auth.utils";
+
+import { TokenType, UserTokenPayload } from "../types/tokens.types";
+import {
+  turnkeyClient,
+  defaultOrganizationId,
+  apiBaseUrl,
+} from "../config/turnkey.config";
+
+import { ExpressError, UnauthorizedUserError } from "../errors/customErrors";
+import { deleteUnusedDerivativeRooms } from "../utils/websocket.utils";
+import { deleteUserMessage } from "../utils/message.utils";
+
+config();
+
+const delegatedUserPublicKey = process.env.TURNKEY_DELEGATED_PUBLIC_KEY!;
+const delegatedUserPrivateKey = process.env.TURNKEY_DELEGATED_PRIVATE_KEY!;
+
+const walletSignIn = async (req: Request, res: Response) => {
+  const { address, publicKey, signature } = req.body;
+
+  const validCredentials = await areCredentialsValid(
+    address,
+    publicKey,
+    signature,
+  );
+
+  if (!validCredentials) throw new ExpressError("Invalid Credentials", 422);
+  deleteUserMessage(address);
+
+  const compressedPublicKey = compressPublicKey(publicKey);
+  let walletAddress, userOrganizationId;
+
+  const { organizationIds } = await turnkeyClient.getSubOrgIds({
+    organizationId: defaultOrganizationId,
+    filterType: "PUBLIC_KEY",
+    filterValue: compressedPublicKey,
+  });
+
+  if (organizationIds[0]) {
+    userOrganizationId = organizationIds[0];
+
+    const { wallets } = await turnkeyClient.getWallets({
+      organizationId: userOrganizationId,
+    });
+    const { account } = await turnkeyClient.getWalletAccount({
+      walletId: wallets[0].walletId,
+      organizationId: userOrganizationId,
+    });
+    walletAddress = account.address;
+  } else {
+    const subOrgPayload = createSubOrgPayloadForNewUser(
+      compressedPublicKey,
+      delegatedUserPublicKey,
+    );
+    const { rootUserIds, subOrganizationId, wallet } =
+      await turnkeyClient.createSubOrganization(subOrgPayload);
+
+    if (!rootUserIds)
+      throw new ExpressError(
+        "Something went wrong while registering new user",
+        500,
+      );
+
+    const [newUserId, delegatedUserId] = rootUserIds;
+
+    const delegatedTurnkeyClient = new Turnkey({
+      apiBaseUrl,
+      defaultOrganizationId: subOrganizationId,
+      apiPrivateKey: delegatedUserPrivateKey,
+      apiPublicKey: delegatedUserPublicKey,
+    }).apiClient();
+
+    const policyPayload =
+      createDelegatedTransactionsPolicyPayload(delegatedUserId);
+    await delegatedTurnkeyClient.createPolicy(policyPayload);
+
+    await delegatedTurnkeyClient.updateRootQuorum({
+      threshold: 1,
+      userIds: [newUserId],
+    });
+
+    userOrganizationId = subOrganizationId;
+    [walletAddress] = wallet!.addresses;
   }
 
-  const [, payload] = turnkeyToken.split(".");
-  const {
-    exp: expiry,
-    public_key: publicKey,
-    session_type: sessionType,
-    user_id: userId,
-    organization_id: organizationId,
-  } = JSON.parse(atob(payload));
+  const tokenPayload: UserTokenPayload = {
+    organizationId: userOrganizationId,
+    walletAccountAddress: walletAddress,
+    tokenType: TokenType.session,
+  };
 
-  if (!expiry || !publicKey || !sessionType || !userId || !organizationId)
-    throw new UnauthorizedUserError(
-      "turnkey session token's payload missing required fields",
-    );
-
-  if (expiry * 1000 < Date.now())
-    throw new UnauthorizedUserError("turnkey session token has expired");
-
-  const sessionToken = generateJWT({
-    publicKey,
-    sessionType,
-    userId,
-    organizationId,
-    tokenType: "sessionToken",
-  });
-  const refreshToken = generateJWT({
-    publicKey,
-    sessionType,
-    userId,
-    organizationId,
-    tokenType: "refreshToken",
-  });
-  return res.status(201).json({ sessionToken, refreshToken });
+  createJwtCookies({ res, tokenPayload });
+  return res.json({ organizationId: userOrganizationId, walletAddress });
 };
 
 const createNewTokens = (req: Request, res: Response) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader)
-    throw new UnauthorizedUserError("missing authorization header");
+  const { refreshToken } = req.cookies;
+  if (!refreshToken) throw new UnauthorizedUserError("missing refresh token");
 
-  const refreshToken: string = authHeader.split("Bearer ")[1];
-
-  let payload;
+  let tokenPayload;
   try {
-    payload = validateToken(refreshToken, "refreshToken");
+    tokenPayload = validateToken(refreshToken, TokenType.refresh);
   } catch (err) {
-    throw new UnauthorizedUserError("invalid refresh-token");
+    throw new UnauthorizedUserError("invalid refresh token");
   }
-  const newRefreshToken = generateJWT(payload);
-  const newSessionToken = generateJWT({
-    ...payload,
-    tokenType: "refreshToken",
-  });
 
-  return res.status(201).json({ newSessionToken, newRefreshToken });
+  createJwtCookies({ res, tokenPayload });
+  return res.status(201).json({ ok: true });
 };
 
-export { authorizeUser, createNewTokens };
+const walletLogOut = async (req: Request, res: Response) => {
+  res.cookie("sessionToken", "", { maxAge: 0 });
+  res.cookie("refreshToken", "", { maxAge: 0 });
+  return res.status(200).json({ ok: true });
+};
+
+export { walletSignIn, createNewTokens, walletLogOut };

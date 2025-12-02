@@ -1,11 +1,15 @@
 import { Router } from "express";
 import {
-  authorizeUser,
   createNewTokens,
+  walletLogOut,
+  walletSignIn,
 } from "../controllers/auth.controllers";
+import { validateSessionToken } from "../middlewares/auth.middleware";
 
 const router = Router();
 
-router.post("/authorize-user", authorizeUser);
+router.put("/wallet-sign-in", walletSignIn);
+router.post("/wallet-log-out", walletLogOut);
 router.post("/create-new-tokens", createNewTokens);
+
 export default router;

@@ -1,6 +1,13 @@
 import { StringValue } from "ms";
 
-const SESSION_TOKEN_ACTIVATION_DURATION = "15min" as StringValue;
-const REFRESH_TOKEN_ACTIVATION_DURATION = "1hr" as StringValue;
+export const sessionTokenActivationDuration = {
+  expiresInString: "15min" as StringValue,
+  maxAgeMiliSeconds: 15 * 60 * 1000,
+};
 
-export { SESSION_TOKEN_ACTIVATION_DURATION, REFRESH_TOKEN_ACTIVATION_DURATION };
+export const refreshTokenActivationDuration = {
+  expiresInString: "1hr" as StringValue,
+  maxAgeMiliSeconds: 1 * 60 * 60 * 1000,
+};
+
+export const tokensToWalletAddress = new Map<string, string>();

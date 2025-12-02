@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { validateToken } from "../utils/token.utils";
-import { SessionTokenPayload } from "../types/tokens.types";
+import { TokenType, UserTokenPayload } from "../types/tokens.types";
 import { UnauthorizedUserError } from "../errors/customErrors";
 
 const validateSessionToken = (
@@ -8,17 +8,15 @@ const validateSessionToken = (
   res: Response,
   next: NextFunction,
 ) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader)
-    throw new UnauthorizedUserError("missing authorization header");
-  const sessionToken: string = authHeader.split("Bearer ")[1];
+  const { sessionToken } = req.cookies;
+  if (!sessionToken) throw new UnauthorizedUserError("missing session token");
+
   try {
-    const { publicKey, userId, organizationId }: SessionTokenPayload =
-      validateToken(sessionToken, "sessionToken") as SessionTokenPayload;
-    res.locals.userWalletInfo = { publicKey, userId, organizationId };
+    const { walletAccountAddress, organizationId }: UserTokenPayload =
+      validateToken(sessionToken, TokenType.session) as UserTokenPayload;
+    res.locals.userWalletInfo = { walletAccountAddress, organizationId };
     next();
   } catch (err) {
-    console.log(err);
     throw new UnauthorizedUserError("invalid session-token");
   }
 };

@@ -3,11 +3,7 @@ import { Server, Socket } from "socket.io";
 import { Orders, sentOrderBook } from "../types/orderbook.types";
 import { SocketClientEvents, SocketError } from "../types/websocket.types";
 
-import {
-  topMarketIds,
-  remainingMarketIds,
-  markets,
-} from "../config/markets.config";
+import { topMarketIds, remainingMarketIds } from "../config/markets.config";
 import {
   topOrderBooks,
   remainingOrderBooks,
@@ -19,14 +15,23 @@ import { restartRemainingOrderBooksStream } from "../services/orderbook.service"
 import {
   deleteUnusedDerivativeRooms,
   removeFromAllDerivativeRooms,
+  removeSidFromMaps,
 } from "../utils/websocket.utils";
 
 import { trades } from "../config/trades.config";
 import { restartTradesStreaming } from "../services/trades.service";
-import { fetchOrderBookOfNewMarket } from "../utils/orderbook.utils";
+import {
+  calculateMinPriceTickSize,
+  fetchOrderBookOfNewMarket,
+} from "../utils/orderbook.utils";
 import { sendLatestTrades } from "./trades.controller";
+import { shutDownMarkPriceStreaming } from "../services/markprice.service";
+import { addressToSids, sidToAddress } from "../config/websocket.config";
+import { stopWalletPortfolioStreaming } from "../services/portfolio.service";
+// import { stopWalletsPositionStreaming } from "../services/positions.service";
+import { stopWalletsTradesStream } from "../services/walletTrades.service";
 
-const joinDerivativeRooms = async (
+export const joinDerivativeRooms = async (
   io: Server,
   socket: Socket,
   marketId: string,
@@ -52,9 +57,7 @@ const joinDerivativeRooms = async (
 
   let ordersOfNewMarket: { buys: Orders[]; sells: Orders[] } | undefined;
 
-  const oracleScaleFactor = Math.pow(10, markets[marketId].oracleScaleFactor);
-  const minPriceTickSize =
-    markets[marketId].minPriceTickSize * oracleScaleFactor;
+  const minPriceTickSize = calculateMinPriceTickSize(marketId);
 
   const remainingMarketAlreadyExists: boolean = marketId in remainingOrderBooks;
   const isMinStepOrderBookMissing: boolean =
@@ -115,4 +118,15 @@ const joinDerivativeRooms = async (
   if (newTradeMarketAdded || tradeMarketDeleted) restartTradesStreaming(trades);
 };
 
-export { joinDerivativeRooms };
+export const disconnectWebsocketCleanUp = (io: Server, socket: Socket) => {
+  if (io.engine.clientsCount <= 0) shutDownMarkPriceStreaming();
+  const sid = socket.id;
+  const walletAddress = sidToAddress.get(sid);
+  if (!walletAddress) return;
+  removeSidFromMaps(walletAddress, sid);
+  stopWalletPortfolioStreaming(walletAddress);
+  stopWalletsTradesStream(walletAddress);
+  console.log(
+    `DISCONNECTION\n\tADDY: ${walletAddress}\n\tIP: ${socket.handshake.address}\n\tREMAINING SIDS OF THIS USER: ${addressToSids.get(walletAddress)?.size ?? 0}`,
+  );
+};

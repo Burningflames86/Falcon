@@ -8,7 +8,7 @@ import { TradeRecords } from "../types/trades.types";
 import { TradeExecutionSide } from "@injectivelabs/sdk-ts";
 
 const streamTradesFn = indexergrpcDerivativesStream.streamDerivativeTrades.bind(
-  indexergrpcDerivativesStream
+  indexergrpcDerivativesStream,
 );
 
 let streamTrades: Subscription;
@@ -24,7 +24,8 @@ const restartTradesStreaming = (tradeRecords: TradeRecords) => {
     onStatusCallback: () => {
       reconnectTradesStreaming(tradeRecords);
     },
-    onEndCallback: (status: any) => console.log(`CURRENT STATUS ${status}`),
+    onEndCallback: (status: any) =>
+      console.log(`TRADE INDEXER STOPPED ${status}`),
   });
 };
 
@@ -35,12 +36,18 @@ const reconnectTradesStreaming = (tradeRecords: TradeRecords) => {
     maxReconnectionAttempts,
     reconnectionWatitingTime,
   } = TRADES_RECONNECTION;
-  if (reconnectionAttempts > maxReconnectionAttempts) return;
+  if (reconnectionAttempts >= maxReconnectionAttempts) {
+    console.log(`TRADE STREAMING MAX ATTEMPTS REACHED`);
+    return;
+  }
 
-  setTimeout(() => {
-    streamTrades.unsubscribe();
-    restartTradesStreaming(tradeRecords);
-  }, reconnectionAttempts * reconnectionWatitingTime);
+  setTimeout(
+    () => {
+      streamTrades.unsubscribe();
+      restartTradesStreaming(tradeRecords);
+    },
+    reconnectionAttempts * reconnectionWatitingTime * 200,
+  );
 };
 
 export { restartTradesStreaming };

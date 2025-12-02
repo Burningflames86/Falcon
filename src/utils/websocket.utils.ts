@@ -3,10 +3,15 @@ import { Server, Socket } from "socket.io";
 import { OrderBook, MarketOrders } from "../types/orderbook.types";
 import { TradeRecords } from "../types/trades.types";
 
-const removeFromAllDerivativeRooms = (
+import { validateToken } from "../utils/token.utils";
+import { parse } from "cookie";
+import { TokenType } from "../types/tokens.types";
+import { addressToSids, sidToAddress } from "../config/websocket.config";
+
+export const removeFromAllDerivativeRooms = (
   socket: Socket,
   currentRoom: string,
-  orderBook: OrderBook
+  orderBook: OrderBook,
 ) => {
   Object.keys(orderBook)
     .filter((roomId) => roomId != currentRoom)
@@ -23,11 +28,11 @@ const removeFromAllDerivativeRooms = (
     });
 };
 
-const removeFromAllStepRooms = (
+export const removeFromAllStepRooms = (
   socket: Socket,
   marketId: string,
   currentStep: Number,
-  marketOrders: MarketOrders
+  marketOrders: MarketOrders,
 ) => {
   Object.keys(marketOrders)
     .filter((step) => step != "sequence" && step != String(currentStep))
@@ -37,10 +42,10 @@ const removeFromAllStepRooms = (
     });
 };
 
-const deleteUnusedDerivativeRooms = (
+export const deleteUnusedDerivativeRooms = (
   io: Server,
   remainingOrderBooks: OrderBook,
-  trades: TradeRecords
+  trades: TradeRecords,
 ) => {
   let orderBookChanged: boolean = false;
   let tradeMarketDeleted: boolean = false;
@@ -62,12 +67,12 @@ const deleteUnusedDerivativeRooms = (
   return { orderBookChanged, tradeMarketDeleted };
 };
 
-const deleteUnusedStepRooms = (
+export const deleteUnusedStepRooms = (
   io: Server,
   marketId: string,
   stepOrders: MarketOrders,
   isRoomIdInTopMarket: boolean,
-  minStep: number
+  minStep: number,
 ) =>
   Object.keys(stepOrders)
     .filter((step) => {
@@ -79,9 +84,28 @@ const deleteUnusedStepRooms = (
         delete stepOrders[Number(step)];
     });
 
-export {
-  deleteUnusedDerivativeRooms,
-  removeFromAllDerivativeRooms,
-  deleteUnusedStepRooms,
-  removeFromAllStepRooms,
+export const validateSessionCookie = (socket: Socket) => {
+  try {
+    const { sessionToken } = parse(socket.request.headers.cookie!);
+    const { walletAccountAddress } = validateToken(
+      sessionToken!,
+      TokenType.session,
+    );
+    return walletAccountAddress;
+  } catch (err: any) {
+    if (err.messsage.endsWith("invalid signature"))
+      throw new Error("invalid session token");
+    throw new Error("session token not found");
+  }
+};
+
+export const removeSidFromMaps = (
+  walletAccountAddress: string,
+  sid: string,
+) => {
+  const sidSet = addressToSids.get(walletAccountAddress);
+  if (!sidSet) return;
+  sidSet.delete(sid);
+  sidToAddress.delete(sid);
+  if (sidSet.size <= 0) addressToSids.delete(walletAccountAddress);
 };
