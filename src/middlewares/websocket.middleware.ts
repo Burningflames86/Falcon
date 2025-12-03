@@ -160,6 +160,7 @@ export const websocketConnectionRateLimiter = async (
   socket: Socket,
   next: (err?: any) => void,
 ) => {
+  console.log(`WEBSOCKET HOST: ${socket.handshake.headers.host}`);
   const userIp = socket.handshake.address;
   const event = "websocket_connection";
   const { retryAfterSeconds, success } = rateLimiter(event, userIp, 1, 1, 5);

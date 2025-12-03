@@ -18,13 +18,13 @@ config();
 const io: Server = new Server(httpServer, {
   upgradeTimeout: 1000,
   cors: {
-    origin: "https://falq-temp.vercel.app",
-    // origin: "http://localhost:5173",
+    origin: ["http://localhost:5173", "https://falq-temp.vercel.app"],
     credentials: true,
   },
+  transports: ["websocket", "polling"],
 });
 
-const port = process.env.port || 3000;
+const port = process.env.PORT || 3000;
 httpServer.listen(port, () => {
   initializeOrderBooks();
   startBackgroundJobs();
