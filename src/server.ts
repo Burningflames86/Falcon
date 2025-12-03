@@ -20,7 +20,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: "https://falq-temp.vercel.app/",
+    origin: "https://falq-temp.vercel.app",
     // origin: "http://localhost:5173",
     credentials: true,
   }),
