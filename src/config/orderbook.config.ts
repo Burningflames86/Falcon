@@ -1,6 +1,6 @@
 import { OrderBook } from "../types/orderbook.types";
 
-const MAX_ORDER_LIMIT: number = 10;
+const MAX_ORDER_LIMIT: number = 20;
 
 const topOrderBooks: OrderBook = {};
 const remainingOrderBooks: OrderBook = {};

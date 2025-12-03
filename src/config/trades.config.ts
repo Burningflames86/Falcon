@@ -1,6 +1,6 @@
 import { TradeRecords } from "../types/trades.types";
 
-const MAX_TRADES_LIMIT = 10;
+const MAX_TRADES_LIMIT = 20;
 
 const trades: TradeRecords = {};
 

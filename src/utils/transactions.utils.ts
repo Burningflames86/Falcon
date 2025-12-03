@@ -264,7 +264,29 @@ const hashEip712Data = (
     },
     evmChainId: EvmChainId.Mainnet,
   });
-  return hashTypedData(eip712TypedData);
+
+  return hashTypedData({
+    types: {
+      EIP712Domain: [
+        { name: "name", type: "string" },
+        { name: "version", type: "string" },
+        { name: "chainId", type: "uint256" },
+        { name: "verifyingContract", type: "address" },
+        { name: "salt", type: "string" },
+      ],
+      Tx: eip712TypedData.types.Tx,
+    },
+    primaryType: "Tx",
+    domain: {
+      name: eip712TypedData.domain.name,
+      version: eip712TypedData.domain.version,
+      chainId: BigInt(1),
+      verifyingContract: eip712TypedData.domain
+        .verifyingContract as `0x${string}`,
+      salt: eip712TypedData.domain.salt,
+    },
+    message: eip712TypedData.message,
+  });
 };
 
 const signEIPHashWithTurnkey = async (

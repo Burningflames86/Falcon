@@ -11,18 +11,24 @@ import listenWSEvents from "./services/websockets.service";
 
 const httpServer = createServer(app);
 
+import { config } from "dotenv";
+
+config();
+
 const io: Server = new Server(httpServer, {
   upgradeTimeout: 1000,
   cors: {
     origin: "https://falq-temp.vercel.app/",
+    // origin: "http://localhost:5173",
     credentials: true,
   },
 });
 
-httpServer.listen(3000, () => {
+const port = process.env.port || 3000;
+httpServer.listen(port, () => {
   initializeOrderBooks();
   startBackgroundJobs();
-  console.log("Server running on 3000");
+  console.log(`Server running on ${port}`);
 });
 
 listenWSEvents(io);

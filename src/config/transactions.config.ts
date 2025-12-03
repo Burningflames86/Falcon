@@ -21,6 +21,5 @@ export {
   chainRestTendermintApi,
   FALQ_INJ_ADDRESS,
   FALQ_TRANSACTION_FEE_UUSD,
-  MAX_FALQ_FEE_WEI,
   INJ_MARKET_ID,
 };
