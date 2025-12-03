@@ -55,13 +55,13 @@ const createJwtCookies = ({
   });
 
   res.cookie("sessionToken", sessionToken, {
-    sameSite: "strict",
+    sameSite: "none",
     httpOnly: true,
     secure: true,
     maxAge: sessionTokenActivationDuration.maxAgeMiliSeconds,
   });
   res.cookie("refreshToken", refreshToken, {
-    sameSite: "strict",
+    sameSite: "none",
     httpOnly: true,
     secure: true,
     maxAge: refreshTokenActivationDuration.maxAgeMiliSeconds,
