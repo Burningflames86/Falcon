@@ -5,6 +5,8 @@ const MAX_ORDER_LIMIT: number = 20;
 const topOrderBooks: OrderBook = {};
 const remainingOrderBooks: OrderBook = {};
 
+const initializedTopMarkets: Set<String> = new Set();
+
 const orderBookInitialized = {
   isInitialized: false,
 };
@@ -26,4 +28,5 @@ export {
   orderBookInitialized,
   topOrderBooks,
   remainingOrderBooks,
+  initializedTopMarkets,
 };

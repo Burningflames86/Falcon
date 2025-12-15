@@ -9,6 +9,7 @@ interface MarketOrders {
     sells: Orders[];
   };
   sequence: number;
+  timestamp: number;
 }
 
 interface OrderBook {

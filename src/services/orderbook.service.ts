@@ -7,6 +7,8 @@ import {
   topOrderBooks,
   COMPLETE_ORDERBOOKS_RECONNECTION,
   UPDATED_ORDERBOOKS_RECONNECTION,
+  orderBookInitialized,
+  initializedTopMarkets,
 } from "../config/orderbook.config";
 import {
   getCompleteOrderBook,
@@ -22,27 +24,49 @@ const streamOrderBookUpdatesFn =
     indexergrpcDerivativesStream,
   );
 
+let streamCompletedTopOrderBook: Subscription;
+let streamUpdatedTopOrderBook: Subscription;
+
 const initializeOrderBooks = () => {
-  streamCompleteOrderBookFn({
+  console.log("RUNNING TOP ORDER BOOKS INDEXER");
+
+  if (streamCompletedTopOrderBook) streamCompletedTopOrderBook.unsubscribe();
+  if (streamUpdatedTopOrderBook) streamUpdatedTopOrderBook.unsubscribe();
+
+  initializedTopMarkets.clear();
+
+  streamCompletedTopOrderBook = streamCompleteOrderBookFn({
     marketIds: topMarketIds,
     callback: (receivedOrderBook) =>
       getCompleteOrderBook(receivedOrderBook, topOrderBooks),
-    onStatusCallback: (err) => console.log(err),
+    onStatusCallback: (err) =>
+      console.log(
+        `SOMETHING WENT WRONG WITH CompletedTopOrderBook: ${err.details}`,
+      ),
+    onEndCallback: (err) =>
+      console.log(`CompletedTopOrderBook stopped: ${err?.details}`),
   });
-  streamOrderBookUpdatesFn({
+  streamUpdatedTopOrderBook = streamOrderBookUpdatesFn({
     marketIds: topMarketIds,
     callback: (receivedOrderBook) =>
       getUpdatedOrderBook(receivedOrderBook, topOrderBooks),
-    onStatusCallback: (err) => console.log(err),
+    onStatusCallback: (err) =>
+      console.log(
+        `SOMETHING WENT WRONG WITH UpdatedTopOrderBook: ${err.details}`,
+      ),
+    onEndCallback: (err) =>
+      console.log(`UpdatedTopOrderBook stopped: ${err?.details}`),
   });
 };
 
-let streamCompleteOrderBook: Subscription;
-let streamUpdatedOrderBook: Subscription;
+let streamCompleteRemainingOrderBook: Subscription;
+let streamUpdatedRemainingOrderBook: Subscription;
 
 const restartRemainingOrderBooksStream = (remainingOrderBooks: OrderBook) => {
-  if (streamCompleteOrderBook) streamCompleteOrderBook.unsubscribe();
-  if (streamUpdatedOrderBook) streamUpdatedOrderBook.unsubscribe();
+  if (streamCompleteRemainingOrderBook)
+    streamCompleteRemainingOrderBook.unsubscribe();
+  if (streamUpdatedRemainingOrderBook)
+    streamUpdatedRemainingOrderBook.unsubscribe();
 
   const remainingOrderBookIds = Object.keys(remainingOrderBooks);
   if (!remainingOrderBookIds.length) return;
@@ -55,7 +79,7 @@ const restartCompleteOrderBooksStream = (
   remainingOrderBooks: OrderBook,
   marketIds: string[],
 ) => {
-  streamCompleteOrderBook = streamCompleteOrderBookFn({
+  streamCompleteRemainingOrderBook = streamCompleteOrderBookFn({
     marketIds: marketIds,
     callback: (recievedOrderBook) => {
       COMPLETE_ORDERBOOKS_RECONNECTION.reconnectionAttempts = 0;
@@ -73,7 +97,7 @@ const restartUpdatedOrderBooksStream = (
   remainingOrderBooks: OrderBook,
   marketIds: string[],
 ) => {
-  streamUpdatedOrderBook = streamOrderBookUpdatesFn({
+  streamUpdatedRemainingOrderBook = streamOrderBookUpdatesFn({
     marketIds: marketIds,
     callback: (recievedOrderBook) => {
       UPDATED_ORDERBOOKS_RECONNECTION.reconnectionAttempts = 0;
@@ -106,7 +130,7 @@ const reconnectCompleteOrderBooksStream = (
 
   setTimeout(
     () => {
-      streamCompleteOrderBook.unsubscribe();
+      streamCompleteRemainingOrderBook.unsubscribe();
       restartCompleteOrderBooksStream(remainingOrderBooks, marketIds);
     },
     reconnectionAttempts * reconnectionWatitingTime * 150,
@@ -125,14 +149,14 @@ const reconnectUpdateOrderBooksStream = (
   } = UPDATED_ORDERBOOKS_RECONNECTION;
   if (reconnectionAttempts >= maxReconnectionAttempts) {
     console.log(
-      "RECONNECTION ATTEMPTS REACHED UPDATE UPDATED_ORDERBOOKS_RECONNECTION",
+      "RECONNECTION ATTEMPTS REACHED UPDATED_ORDERBOOKS_RECONNECTION",
     );
     return;
   }
 
   setTimeout(
     () => {
-      streamUpdatedOrderBook.unsubscribe();
+      streamUpdatedRemainingOrderBook.unsubscribe();
       restartUpdatedOrderBooksStream(remainingOrderBooks, marketIds);
     },
     reconnectionAttempts * reconnectionWatitingTime * 500,

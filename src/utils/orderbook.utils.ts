@@ -96,7 +96,10 @@ const fetchOrderBookOfNewMarket = async (
   const newOrders = await indexerGrpcDerivativesApi.fetchOrderbookV2(marketId);
 
   if (!orderBooks[marketId])
-    orderBooks[marketId] = { sequence: newOrders.sequence };
+    orderBooks[marketId] = {
+      sequence: newOrders.sequence,
+      timestamp: Date.now(),
+    };
   orderBooks[marketId][step] = { buys: [], sells: [] };
 
   modifyBestOrders(orderBooks[marketId][step].buys, newOrders.buys, step, true);

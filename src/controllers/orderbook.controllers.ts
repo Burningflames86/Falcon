@@ -24,8 +24,11 @@ import {
 import {
   remainingOrderBooks,
   topOrderBooks,
+  // orderBookInitialized,
+  initializedTopMarkets,
   orderBookInitialized,
 } from "../config/orderbook.config";
+import { monitorTopOrderbooks } from "../jobs/orderbook.jobs";
 
 const getCompleteOrderBook = (
   receivedOrderBook: ReturnType<
@@ -48,6 +51,7 @@ const getCompleteOrderBook = (
     orderBooks[marketId] = {
       [minPriceTickSize]: { buys: [], sells: [] },
       sequence: 0,
+      timestamp: Number(receivedOrderBook.timestamp),
     };
   }
   const prevOrders = orderBooks[marketId];
@@ -59,15 +63,23 @@ const getCompleteOrderBook = (
       modifyBestOrders(orders.buys, newBuysOrders, Number(step), true);
       modifyBestOrders(orders.sells, newSellOrders, Number(step), false);
     }
+  orderBookInitialized.isInitialized =
+    initializedTopMarkets.size == topMarketIds.length;
 
   prevOrders.sequence = recievedOrders.sequence;
+  prevOrders.timestamp = Number(receivedOrderBook.timestamp);
 
-  if (!orderBookInitialized.isInitialized && topMarketIds.includes(marketId)) {
-    const topMarketsLength = Object.keys(topOrderBooks).length;
-    if (topMarketsLength == topMarketIds.length) {
+  if (topMarketIds.includes(marketId)) {
+    initializedTopMarkets.add(marketId);
+    if (
+      initializedTopMarkets.size == topMarketIds.length &&
+      orderBookInitialized.isInitialized == false
+    ) {
       console.log("Ready For Clients");
-      orderBookInitialized.isInitialized = true;
+      monitorTopOrderbooks();
     }
+    orderBookInitialized.isInitialized =
+      initializedTopMarkets.size == topMarketIds.length;
   }
 };
 
@@ -130,6 +142,7 @@ const getUpdatedOrderBook = (
       }
 
   prevOrders.sequence = recievedOrders.sequence;
+  prevOrders.timestamp = Number(receivedOrderBook.timestamp);
 
   changedStepOrders.forEach((step) => {
     const _step = Number(step);
