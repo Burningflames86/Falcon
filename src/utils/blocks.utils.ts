@@ -17,11 +17,13 @@ export const getLatestBlock = async ({
     const { header } = await chainRestTendermintApi.fetchLatestBlock();
     const newBlockHeight = BigNumber(header.height);
     const newTimeoutHeight = newBlockHeight.plus(BLOCK_TIMEOUT_HEIGHT);
-    const newExpiryMiliseconds = currTime.plus(700 * BLOCK_TIMEOUT_HEIGHT); // 0.7s is the average time for block to be mined
+    const newExpiryMiliseconds = currTime.plus(600 * BLOCK_TIMEOUT_HEIGHT); // 0.6s is the average time for block to be mined
     latestBlock.currentBlockHeight = newBlockHeight;
     latestBlock.blockTimeOutHeight = newTimeoutHeight;
     latestBlock.expiryMiliseconds = newExpiryMiliseconds;
-    console.log("FETCHED LATEST BLOCK");
+    console.log(
+      `Fetched Latest Block : \nBLOCK HEIGHT: ${newBlockHeight}\nBLOCK TIMEOUT HEIGHT: ${newTimeoutHeight}`,
+    );
   }
   return latestBlock;
 };
