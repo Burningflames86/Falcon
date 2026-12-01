@@ -4,7 +4,6 @@ import {
   walletLogOut,
   walletSignIn,
 } from "../controllers/auth.controllers";
-import { validateSessionToken } from "../middlewares/auth.middleware";
 
 const router = Router();
 

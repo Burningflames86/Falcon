@@ -14,7 +14,6 @@ import {
 import { addBalanceToPortfolioMap } from "../utils/portfolio.utils";
 import io from "..";
 import { getInjectiveAddress } from "@injectivelabs/sdk-ts";
-import { SocketClientEvents } from "../types/websocket.types";
 import { rateLimiter } from "../utils/limiter.utils";
 import { addNewWalletsTradesStream } from "../services/walletTrades.service";
 import { walletTradesMap } from "../config/walletTrades.config";

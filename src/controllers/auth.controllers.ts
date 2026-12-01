@@ -18,7 +18,6 @@ import {
 } from "../config/turnkey.config";
 
 import { ExpressError, UnauthorizedUserError } from "../errors/customErrors";
-import { deleteUnusedDerivativeRooms } from "../utils/websocket.utils";
 import { deleteUserMessage } from "../utils/message.utils";
 
 config();
@@ -111,7 +110,7 @@ const createNewTokens = (req: Request, res: Response) => {
   let tokenPayload;
   try {
     tokenPayload = validateToken(refreshToken, TokenType.refresh);
-  } catch (err) {
+  } catch {
     throw new UnauthorizedUserError("invalid refresh token");
   }
 

@@ -45,15 +45,10 @@ export const getLatestWalletPositions = (
   const hasPositionClosed = quantity === "0";
 
   if (!hasPositionClosed)
-    existingTrades.positions.activePositions
-      ? existingTrades.positions.activePositions.set(
-          marketId,
-          sanitizedPosition,
-        )
-      : (existingTrades.positions.activePositions = new Map().set(
-          marketId,
-          sanitizedPosition,
-        ));
+    (existingTrades.positions.activePositions ??= new Map()).set(
+      marketId,
+      sanitizedPosition,
+    );
   else existingTrades.positions.activePositions?.delete(marketId);
 
   // io.to(walletAccountAddressInj).emit("latest_position", {
@@ -107,12 +102,10 @@ export const getLatestWalletOrders = (
   };
 
   if (!hasOrdersClosed(sanitizedOrders))
-    existingTrades.orders.activeOrders
-      ? existingTrades.orders.activeOrders.set(orderHash, sanitizedOrders)
-      : (existingTrades.orders.activeOrders = new Map().set(
-          orderHash,
-          sanitizedOrders,
-        ));
+    (existingTrades.orders.activeOrders ??= new Map()).set(
+      orderHash,
+      sanitizedOrders,
+    );
   else existingTrades.orders.activeOrders?.delete(orderHash);
 
   // deprecated but just in case

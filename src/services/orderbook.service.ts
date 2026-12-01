@@ -7,7 +7,6 @@ import {
   topOrderBooks,
   COMPLETE_ORDERBOOKS_RECONNECTION,
   UPDATED_ORDERBOOKS_RECONNECTION,
-  orderBookInitialized,
   initializedTopMarkets,
 } from "../config/orderbook.config";
 import {
