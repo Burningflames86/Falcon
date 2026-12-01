@@ -9,7 +9,7 @@ const deleteExpiredUserMessages = () =>
       const messagesToBeDeleted: string[] = [];
       const currTimeMiliseconds = Date.now();
       userMessage.forEach((message, address) => {
-        if (message.exp >= currTimeMiliseconds)
+        if (message.exp < currTimeMiliseconds)
           messagesToBeDeleted.push(address);
       });
       messagesToBeDeleted.forEach((address) => userMessage.delete(address));
