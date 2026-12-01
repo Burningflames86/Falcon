@@ -6,7 +6,6 @@ import {
 import { getNetworkEndpoints, Network } from "@injectivelabs/networks";
 import { IndexerGrpcAccountPortfolioApi } from "@injectivelabs/sdk-ts";
 import { IndexerGrpcAccountPortfolioStream } from "@injectivelabs/sdk-ts";
-IndexerGrpcOracleStream;
 
 const mainnetEndpoints = getNetworkEndpoints(Network.Mainnet);
 const mainnetSentryEndpoints = getNetworkEndpoints(Network.MainnetSentry);

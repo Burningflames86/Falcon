@@ -31,7 +31,7 @@ export const removeFromAllDerivativeRooms = (
 export const removeFromAllStepRooms = (
   socket: Socket,
   marketId: string,
-  currentStep: Number,
+  currentStep: number,
   marketOrders: MarketOrders,
 ) => {
   Object.keys(marketOrders)
@@ -93,9 +93,9 @@ export const validateSessionCookie = (socket: Socket) => {
     );
     return walletAccountAddress;
   } catch (err: any) {
-    if (err.messsage.endsWith("invalid signature"))
-      throw new Error("invalid session token");
-    throw new Error("session token not found");
+    if (err.message?.endsWith("invalid signature"))
+      throw new Error("invalid session token", { cause: err });
+    throw new Error("session token not found", { cause: err });
   }
 };
 

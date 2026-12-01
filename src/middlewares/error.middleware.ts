@@ -5,7 +5,7 @@ const errorMiddleware = (
   err: ExpressError | UnauthorizedUserError,
   req: Request,
   res: Response,
-  next: NextFunction,
+  _next: NextFunction,
 ) => {
   console.log(err.message);
   return res.status(err.statusCode || 500).json({ msg: err.message });

@@ -62,7 +62,7 @@ export const joinDerivativeRooms = async (
   const remainingMarketAlreadyExists: boolean = marketId in remainingOrderBooks;
   const isMinStepOrderBookMissing: boolean =
     remainingMarketAlreadyExists &&
-    !Boolean(remainingOrderBooks[marketId][minPriceTickSize]);
+    !remainingOrderBooks[marketId][minPriceTickSize];
 
   if (
     isRoomIdInRemainingMarket &&

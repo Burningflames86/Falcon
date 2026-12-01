@@ -37,7 +37,6 @@ import { config } from "dotenv";
 import { calculateMinPriceTickSize } from "../utils/orderbook.utils";
 import { BLOCK_PERSISTENCE_THRESHOLD_MILISECONDS } from "../config/blocks.config";
 import { getLatestBlock } from "../utils/blocks.utils";
-import { BigNumberInBase } from "@injectivelabs/utils";
 
 config();
 

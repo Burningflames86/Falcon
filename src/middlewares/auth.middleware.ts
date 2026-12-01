@@ -16,7 +16,7 @@ const validateSessionToken = (
       validateToken(sessionToken, TokenType.session) as UserTokenPayload;
     res.locals.userWalletInfo = { walletAccountAddress, organizationId };
     next();
-  } catch (err) {
+  } catch {
     throw new UnauthorizedUserError("invalid session-token");
   }
 };

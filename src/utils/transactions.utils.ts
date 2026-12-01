@@ -66,14 +66,14 @@ const validateFundsRequestPayload = ({
   if (!(token in DENOMS)) throw new Error("Invalid token");
   try {
     Address.fromBech32(recieverAddress);
-  } catch (err) {
+  } catch {
     throw new Error("Invalid Bech32 address");
   }
 
   try {
     const bigAmount = BigInt(amount);
     if (bigAmount < 0) throw new Error("Invalid amount");
-  } catch (err) {
+  } catch {
     throw new Error("Invalid amount");
   }
 };
@@ -148,39 +148,6 @@ const getScaledTokenMarkPrice = async (marketId: string) => {
   } else unscaledMarkPrice = currMarket.price;
 
   return unscaledMarkPrice.times(10 ** oracleScaleFactor);
-};
-
-const getUnscaledTokenMarkPrice = async (marketId: string) => {
-  const currMarket = MarkPrice.get(marketId);
-  const { oracleScaleFactor, oracleSymbol } = markets[marketId];
-  const currTime = BigNumber(Date.now());
-
-  let unscaledMarkPrice: BigNumber;
-  if (
-    !currMarket ||
-    currMarket.timeStamp
-      .minus(currTime)
-      .abs()
-      .isGreaterThan(MAX_MARKPRICE_DIFFERENCE_MILISECONDS)
-  ) {
-    const oracleRes = await fetch(
-      "https://sentry.exchange.grpc-web.injective.network/api/exchange/oracle/v1/oracleList",
-    );
-
-    const oracleResJson: Oracles = await oracleRes.json();
-    const [currToken] = oracleResJson.oracles.filter(
-      (token) => token.baseSymbol == oracleSymbol,
-    );
-
-    MarkPrice.set(marketId, {
-      price: BigNumber(currToken.price),
-      timeStamp: currTime,
-    });
-
-    return BigNumber(currToken.price);
-  }
-
-  return currMarket.price;
 };
 
 const getCurrentFalqFee = async (token: string) => {
@@ -528,7 +495,7 @@ const fetchCurrentMarketInfo = async (marketId: string) => {
   );
   const marketInfoResJson: MarketInfo[] = await marketInfoRes.json();
   const [currMarket] = marketInfoResJson.filter(
-    (markets) => markets.marketId === marketId,
+    (market) => market.marketId === marketId,
   );
   return currMarket;
 };

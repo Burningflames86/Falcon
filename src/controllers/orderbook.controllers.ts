@@ -145,11 +145,11 @@ const getUpdatedOrderBook = (
   prevOrders.timestamp = Number(receivedOrderBook.timestamp);
 
   changedStepOrders.forEach((step) => {
-    const _step = Number(step);
+    const stepSize = Number(step);
     const changedOrderBook: sentOrderBook = {
       marketId,
-      buys: prevOrders[_step].buys,
-      sells: prevOrders[_step].sells,
+      buys: prevOrders[stepSize].buys,
+      sells: prevOrders[stepSize].sells,
     };
     io.to(`${marketId}_${step}`).emit("orderbook", changedOrderBook);
   });
@@ -191,16 +191,16 @@ const changeOrderBookSteps = async (
   const minStep = markets[marketId].minPriceTickSize * oracleScaleFactor;
   const validSteps = [];
 
-  let _step = minStep;
-  if (_step < 0.1 * oracleScaleFactor)
-    while (_step <= 1 * oracleScaleFactor) {
-      validSteps.push(_step);
-      _step *= 10;
+  let stepSize = minStep;
+  if (stepSize < 0.1 * oracleScaleFactor)
+    while (stepSize <= 1 * oracleScaleFactor) {
+      validSteps.push(stepSize);
+      stepSize *= 10;
     }
   else
-    while (_step <= 100 * oracleScaleFactor) {
-      validSteps.push(_step);
-      _step *= 10;
+    while (stepSize <= 100 * oracleScaleFactor) {
+      validSteps.push(stepSize);
+      stepSize *= 10;
     }
 
   if (!validSteps.includes(step)) {
